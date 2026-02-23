@@ -54,10 +54,7 @@ build_users:
   tags:
     - k3s
   script:
-    - helm upgrade --install k-microservices ./helm/k-microservices \
-        -n "$K8S_NAMESPACE" \
-        --create-namespace \
-        --set image.tag="$CI_COMMIT_SHORT_SHA"
+    - helm upgrade --install k-microservices ./helm/k-microservices -n "$K8S_NAMESPACE" --create-namespace
 
 deploy_dev:
   <<: *deploy_template
