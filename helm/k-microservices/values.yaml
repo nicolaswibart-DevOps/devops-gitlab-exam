@@ -1,0 +1,27 @@
+global:
+  imagePullPolicy: Always
+
+users:
+  replicas: 1
+  image:
+    repository: nicolaswibart/k-users
+    tag: latest
+  containerPort: 8000
+  servicePort: 8000
+
+orders:
+  replicas: 1
+  image:
+    repository: nicolaswibart/k-orders
+    tag: latest
+  containerPort: 8000
+  servicePort: 8000
+
+gateway:
+  replicas: 1
+  image:
+    repository: nicolaswibart/k-api-gateway
+    tag: latest
+  containerPort: 8000
+  servicePort: 8000
+  nodePort: 30081
