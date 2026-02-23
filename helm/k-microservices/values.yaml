@@ -24,4 +24,4 @@ gateway:
     tag: latest
   containerPort: 8000
   servicePort: 8000
-  nodePort: 30081
+  nodePort: 30082
