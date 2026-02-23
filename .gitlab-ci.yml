@@ -3,88 +3,79 @@ stages:
   - deploy
 
 variables:
-  DOCKER_TLS_CERTDIR: ""
   DOCKER_DRIVER: overlay2
 
-# ------------------------
-# BUILD & PUSH (DockerHub)
-# ------------------------
+############################################
+# BUILD STAGE
+############################################
 
-.build_template:
+build_gateway:
   stage: build
   image: docker:27
   services:
-    - name: docker:27-dind
-      command: ["--tls=false"]
+    - docker:27-dind
   before_script:
-    - docker info
     - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
-
-build_users:
-  extends: .build_template
-  script:
-    - docker build -t "$DOCKERHUB_USERNAME/k-users:$CI_COMMIT_SHORT_SHA" -t "$DOCKERHUB_USERNAME/k-users:latest" ./users
-    - docker push "$DOCKERHUB_USERNAME/k-users:$CI_COMMIT_SHORT_SHA"
-    - docker push "$DOCKERHUB_USERNAME/k-users:latest"
-
-build_orders:
-  extends: .build_template
-  script:
-    - docker build -t "$DOCKERHUB_USERNAME/k-orders:$CI_COMMIT_SHORT_SHA" -t "$DOCKERHUB_USERNAME/k-orders:latest" ./orders
-    - docker push "$DOCKERHUB_USERNAME/k-orders:$CI_COMMIT_SHORT_SHA"
-    - docker push "$DOCKERHUB_USERNAME/k-orders:latest"
-
-build_gateway:
-  extends: .build_template
   script:
     - docker build -t "$DOCKERHUB_USERNAME/k-api-gateway:$CI_COMMIT_SHORT_SHA" -t "$DOCKERHUB_USERNAME/k-api-gateway:latest" ./gateway
     - docker push "$DOCKERHUB_USERNAME/k-api-gateway:$CI_COMMIT_SHORT_SHA"
     - docker push "$DOCKERHUB_USERNAME/k-api-gateway:latest"
 
-# ------------------------
-# DEPLOY (Helm + Kubeconfig)
-# ------------------------
-
-.deploy_template:
-  stage: deploy
-  image:
-    name: alpine/helm:3.14.4
-    entrypoint: [""]
+build_orders:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
   before_script:
-    - mkdir -p ~/.kube
-    - echo "$KUBECONFIG_B64" | base64 -d > ~/.kube/config
-    - helm version
-    - kubectl version --client || true
+    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
   script:
-    - helm upgrade --install k-microservices ./helm/k-microservices -n "$K8S_NAMESPACE" --create-namespace
-    - kubectl get pods -n "$K8S_NAMESPACE"
+    - docker build -t "$DOCKERHUB_USERNAME/k-orders:$CI_COMMIT_SHORT_SHA" -t "$DOCKERHUB_USERNAME/k-orders:latest" ./orders
+    - docker push "$DOCKERHUB_USERNAME/k-orders:$CI_COMMIT_SHORT_SHA"
+    - docker push "$DOCKERHUB_USERNAME/k-orders:latest"
+
+build_users:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  before_script:
+    - echo "$DOCKERHUB_TOKEN" | docker login -u "$DOCKERHUB_USERNAME" --password-stdin
+  script:
+    - docker build -t "$DOCKERHUB_USERNAME/k-users:$CI_COMMIT_SHORT_SHA" -t "$DOCKERHUB_USERNAME/k-users:latest" ./users
+    - docker push "$DOCKERHUB_USERNAME/k-users:$CI_COMMIT_SHORT_SHA"
+    - docker push "$DOCKERHUB_USERNAME/k-users:latest"
+
+############################################
+# DEPLOY STAGE
+############################################
+
+.deploy_template: &deploy_template
+  stage: deploy
+  tags:
+    - k3s
+  script:
+    - helm upgrade --install k-microservices ./helm/k-microservices \
+        -n "$K8S_NAMESPACE" \
+        --create-namespace \
+        --set image.tag="$CI_COMMIT_SHORT_SHA"
 
 deploy_dev:
-  extends: .deploy_template
+  <<: *deploy_template
   variables:
     K8S_NAMESPACE: dev
-  rules:
-    - if: '$CI_COMMIT_BRANCH'
 
 deploy_qa:
-  extends: .deploy_template
+  <<: *deploy_template
   variables:
     K8S_NAMESPACE: qa
-  rules:
-    - if: '$CI_COMMIT_BRANCH'
 
 deploy_staging:
-  extends: .deploy_template
+  <<: *deploy_template
   variables:
     K8S_NAMESPACE: staging
-  rules:
-    - if: '$CI_COMMIT_BRANCH'
 
 deploy_prod:
-  extends: .deploy_template
+  <<: *deploy_template
   variables:
     K8S_NAMESPACE: prod
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "main"'
-      when: manual
-      allow_failure: false
+  when: manual
