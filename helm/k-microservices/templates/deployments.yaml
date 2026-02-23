@@ -20,6 +20,9 @@ spec:
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.users.containerPort }}
+          command: ["sh", "-c"]
+          args: ["uvicorn main:app --host 0.0.0.0 --port {{ .Values.users.containerPort }}"]
+
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -43,6 +46,9 @@ spec:
           imagePullPolicy: {{ .Values.global.imagePullPolicy }}
           ports:
             - containerPort: {{ .Values.orders.containerPort }}
+          command: ["sh", "-c"]
+          args: ["uvicorn main:app --host 0.0.0.0 --port {{ .Values.orders.containerPort }}"]
+
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -67,8 +73,9 @@ spec:
           ports:
             - containerPort: {{ .Values.gateway.containerPort }}
           env:
-            # Pour que gateway parle aux services via DNS k8s
             - name: USERS_URL
               value: "http://users:{{ .Values.users.servicePort }}"
             - name: ORDERS_URL
               value: "http://orders:{{ .Values.orders.servicePort }}"
+          command: ["sh", "-c"]
+          args: ["uvicorn main:app --host 0.0.0.0 --port {{ .Values.gateway.containerPort }}"]
