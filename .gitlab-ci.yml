@@ -46,7 +46,7 @@ build_users:
     - docker push "$DOCKERHUB_USERNAME/k-users:latest"
 
 ############################################
-# DEPLOY STAGE
+# DEPLOY STAGE (on k3s runner)
 ############################################
 
 .deploy_template: &deploy_template
@@ -54,25 +54,30 @@ build_users:
   tags:
     - k3s
   script:
-    - helm upgrade --install k-microservices ./helm/k-microservices -n "$K8S_NAMESPACE" --create-namespace
+    - echo "Deploy namespace=$K8S_NAMESPACE nodePort=$GATEWAY_NODEPORT"
+    - helm upgrade --install k-microservices ./helm/k-microservices -n "$K8S_NAMESPACE" --create-namespace --set gateway.nodePort="$GATEWAY_NODEPORT"
 
 deploy_dev:
   <<: *deploy_template
   variables:
     K8S_NAMESPACE: dev
+    GATEWAY_NODEPORT: "30082"
 
 deploy_qa:
   <<: *deploy_template
   variables:
     K8S_NAMESPACE: qa
+    GATEWAY_NODEPORT: "30083"
 
 deploy_staging:
   <<: *deploy_template
   variables:
     K8S_NAMESPACE: staging
+    GATEWAY_NODEPORT: "30084"
 
 deploy_prod:
   <<: *deploy_template
   variables:
     K8S_NAMESPACE: prod
+    GATEWAY_NODEPORT: "30085"
   when: manual
